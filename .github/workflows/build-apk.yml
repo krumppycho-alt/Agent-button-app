@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,11 +16,21 @@ jobs:
           java-version: "17"
       - name: Build
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk agent-button.apk
       - uses: actions/upload-artifact@v4
         with:
           name: agent-button-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: agent-button.apk
+      # 폰에서 바로 받을 수 있게 Releases에 최신 APK를 올린다 (매번 덮어씀)
+      - name: Publish latest APK to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest agent-button.apk \
+            --title "최신 APK" \
+            --notes "커밋 ${GITHUB_SHA::7} 빌드. agent-button.apk를 받아 설치하세요." \
+            --target "$GITHUB_SHA"
