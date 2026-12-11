@@ -26,6 +26,8 @@ data class PromptButton(
     val sendHints: String = DEFAULT_SEND_HINTS,
     /** 입력창이 여러 개일 때 고를 단서 (비우면 화면 맨 아래 입력창) */
     val inputHint: String = "",
+    /** 선택: 앱 대신 이 링크로 연다 (예: ChatGPT의 GPT 링크 chatgpt.com/g/... 나 대화 링크) */
+    val link: String = "",
 ) {
     fun sendHintList(): List<String> =
         sendHints.split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -39,6 +41,7 @@ data class PromptButton(
         put("mode", mode.name)
         put("sendHints", sendHints)
         put("inputHint", inputHint)
+        put("link", link)
     }
 
     companion object {
@@ -55,6 +58,7 @@ data class PromptButton(
             mode = runCatching { FillMode.valueOf(o.optString("mode")) }.getOrDefault(FillMode.TYPE),
             sendHints = o.optString("sendHints", DEFAULT_SEND_HINTS),
             inputHint = o.optString("inputHint", ""),
+            link = o.optString("link", ""),
         )
     }
 }

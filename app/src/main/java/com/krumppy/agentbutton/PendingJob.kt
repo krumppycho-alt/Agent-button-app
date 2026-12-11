@@ -17,6 +17,8 @@ data class PendingJob(
     val sendHints: List<String>,
     val inputHint: String,
     val createdAt: Long,
+    /** 링크로 열었으면 화면이 바뀔 때까지 조금 더 기다린다 */
+    val openedByLink: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -27,6 +29,7 @@ data class PendingJob(
         put("sendHints", JSONArray(sendHints))
         put("inputHint", inputHint)
         put("createdAt", createdAt)
+        put("openedByLink", openedByLink)
     }
 
     companion object {
@@ -41,6 +44,7 @@ data class PendingJob(
                 sendHints = (0 until hints.length()).map { hints.getString(it) },
                 inputHint = o.optString("inputHint", ""),
                 createdAt = o.getLong("createdAt"),
+                openedByLink = o.optBoolean("openedByLink", false),
             )
         }
     }
@@ -48,7 +52,7 @@ data class PendingJob(
 
 object PendingJobStore {
     /** 이 시간이 지나면 일을 버린다 */
-    const val TTL_MS = 25_000L
+    const val TTL_MS = 30_000L
     private const val PREFS = "pending"
     private const val KEY = "job"
     private const val KEY_LOG = "last_failure"

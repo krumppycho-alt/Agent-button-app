@@ -26,6 +26,7 @@ class EditButtonActivity : Activity() {
     private lateinit var modeGroup: RadioGroup
     private lateinit var sendHints: EditText
     private lateinit var inputHint: EditText
+    private lateinit var linkField: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +43,21 @@ class EditButtonActivity : Activity() {
         col.addView(Ui.text(this, "보낼 앱", bold = true))
         appButton = Ui.button(this, "") { pickApp() }
         col.addView(appButton)
+
+        col.addView(Ui.text(this, "열 링크 (선택)", bold = true))
+        linkField = EditText(this).apply {
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            hint = "예: https://chatgpt.com/g/g-... (GPT 링크)"
+        }
+        col.addView(linkField)
+        col.addView(
+            Ui.text(
+                this,
+                "비우면 앱만 열어요. ChatGPT의 GPT(예: DOTS) 링크나 특정 대화 링크를 넣으면 그 화면으로 바로 가서 입력해요.",
+                12f
+            )
+        )
 
         col.addView(Ui.text(this, "프롬프트", bold = true))
         promptField = EditText(this).apply {
@@ -94,6 +110,7 @@ class EditButtonActivity : Activity() {
         modeGroup.check(1000 + b.mode.ordinal)
         sendHints.setText(b.sendHints)
         inputHint.setText(b.inputHint)
+        linkField.setText(b.link)
         updateAppButton()
 
         setContentView(ScrollView(this).apply { addView(col) })
@@ -136,6 +153,7 @@ class EditButtonActivity : Activity() {
             mode = FillMode.values()[modeIndex],
             sendHints = sendHints.text.toString().ifBlank { PromptButton.DEFAULT_SEND_HINTS },
             inputHint = inputHint.text.toString().trim(),
+            link = linkField.text.toString().trim(),
         )
     }
 

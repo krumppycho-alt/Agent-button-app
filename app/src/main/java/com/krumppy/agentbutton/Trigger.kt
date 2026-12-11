@@ -6,18 +6,22 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 
-/** 버튼 1개를 실행: 프롬프트 복사 → 할 일 등록 → 대상 앱 열기 */
+/** 버튼 1개를 실행: 프롬프트 복사 → 할 일 등록 → 대상 앱(또는 링크) 열기 */
 object Trigger {
 
     fun fire(ctx: Context, b: PromptButton) {
         copyToClipboard(ctx, b.prompt)
 
         val serviceOn = isServiceEnabled(ctx)
+        DiagLog.add(ctx, "▶ '${b.label}' 실행 · 자동 입력 ${if (serviceOn) "켜짐" else "꺼짐"} · ${b.mode.title}")
+
         var needsTyping = b.mode == FillMode.TYPE
         var launchIntent: Intent? = null
+        var openedByLink = false
 
         if (b.mode == FillMode.SHARE) {
             val share = Intent(Intent.ACTION_SEND).apply {
@@ -28,8 +32,26 @@ object Trigger {
             }
             if (share.resolveActivity(ctx.packageManager) != null) {
                 launchIntent = share
+                DiagLog.add(ctx, "공유로 열기")
             } else {
-                needsTyping = true // 공유를 받지 않는 앱이면 직접 입력으로 바꾼다
+                needsTyping = true
+                DiagLog.add(ctx, "이 앱은 공유를 받지 않아 직접 입력으로 바꿈")
+            }
+        }
+
+        val link = b.link.trim()
+        if (launchIntent == null && link.isNotEmpty()) {
+            val view = Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply {
+                setPackage(b.packageName) // 브라우저가 아니라 그 앱에서 열기
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (view.resolveActivity(ctx.packageManager) != null) {
+                launchIntent = view
+                openedByLink = true
+                DiagLog.add(ctx, "링크로 열기: $link")
+            } else {
+                DiagLog.add(ctx, "이 앱이 링크를 받지 않아 앱만 열기")
+                toast(ctx, "이 앱이 링크를 열지 못해서 앱만 열어요")
             }
         }
 
@@ -38,6 +60,7 @@ object Trigger {
                 ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         }
         if (launchIntent == null) {
+            DiagLog.add(ctx, "앱을 찾을 수 없음: ${b.packageName}")
             toast(ctx, "앱을 찾을 수 없어요: ${b.packageName}")
             return
         }
@@ -55,6 +78,7 @@ object Trigger {
                     sendHints = b.sendHintList(),
                     inputHint = b.inputHint,
                     createdAt = System.currentTimeMillis(),
+                    openedByLink = openedByLink,
                 )
             )
         } else {
@@ -65,14 +89,19 @@ object Trigger {
             ctx.startActivity(launchIntent)
         } catch (e: ActivityNotFoundException) {
             PendingJobStore.clear(ctx)
+            DiagLog.add(ctx, "앱을 열지 못함: ${e.message}")
             toast(ctx, "앱을 열지 못했어요")
             return
         }
 
         when {
-            wantsService && serviceOn -> AgentAccessibilityService.kick()
-            b.mode == FillMode.CLIPBOARD || !serviceOn ->
-                toast(ctx, "프롬프트를 복사했어요. 붙여넣고 보내 주세요")
+            wantsService && serviceOn -> {
+                if (!AgentAccessibilityService.kick()) {
+                    DiagLog.add(ctx, "접근성 서비스가 켜져 있지만 아직 연결 안 됨 (이벤트를 기다림)")
+                }
+            }
+            b.mode == FillMode.CLIPBOARD -> toast(ctx, "프롬프트를 복사했어요. 붙여넣고 보내 주세요")
+            !serviceOn -> toast(ctx, "자동 입력(접근성)이 꺼져 있어서 복사만 했어요. 앱에서 켜 주세요")
         }
     }
 

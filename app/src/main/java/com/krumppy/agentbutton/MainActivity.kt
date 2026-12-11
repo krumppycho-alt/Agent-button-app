@@ -42,7 +42,7 @@ class MainActivity : Activity() {
                 13f
             ).apply { setPadding(0, Ui.dp(context, 16), 0, 0) }
         )
-        col.addView(Ui.button(this, "실패 기록 보기") { showFailureLog() })
+        col.addView(Ui.button(this, "진단 기록 보기") { showDiagnostics() })
 
         setContentView(ScrollView(this).apply { addView(col) })
     }
@@ -54,7 +54,11 @@ class MainActivity : Activity() {
 
     private fun render() {
         val on = Trigger.isServiceEnabled(this)
-        status.text = if (on) "자동 입력: 켜짐" else "자동 입력: 꺼짐 (지금은 복사 후 앱 열기만 해요)"
+        status.text = if (on) "자동 입력: 켜짐" else
+            "자동 입력: 꺼짐 (지금은 복사 후 앱 열기만 해요)\n\n" +
+                "아래 버튼 > 설치된 앱 > 에이전트 버튼 자동 입력 > 켜기.\n" +
+                "회색으로 막혀 있으면: 설정 > 애플리케이션 > 에이전트 버튼 > 오른쪽 위 ⋮ > 제한된 설정 허용 후 다시 켜기.\n" +
+                "앱을 새로 설치(업데이트)하면 꺼질 수 있으니 다시 확인해 주세요."
         a11yButton.visibility = if (on) View.GONE else View.VISIBLE
 
         list.removeAllViews()
@@ -82,13 +86,20 @@ class MainActivity : Activity() {
         render()
     }
 
-    private fun showFailureLog() {
-        val log = PendingJobStore.failureLog(this) ?: "아직 실패 기록이 없어요."
+    private fun showDiagnostics() {
+        val diag = DiagLog.read(this).ifBlank { "아직 기록이 없어요. 위젯이나 '실행'을 한 번 눌러 보세요." }
+        val fail = PendingJobStore.failureLog(this)
+        val all = buildString {
+            append("자동 입력: ").append(if (Trigger.isServiceEnabled(this@MainActivity)) "켜짐" else "꺼짐").append("\n\n")
+            append(diag)
+            if (fail != null) append("\n\n--- 마지막 실패 때 화면 ---\n").append(fail)
+        }
         AlertDialog.Builder(this)
-            .setTitle("마지막 실패 기록")
-            .setMessage(log + "\n\n여기 보이는 보내기 버튼의 단서(예: send message)를 버튼 수정 > '보내기 버튼 단서'에 넣으면 돼요.")
+            .setTitle("진단 기록")
+            .setMessage(all)
             .setPositiveButton("닫기", null)
-            .setNeutralButton("복사") { _, _ -> Trigger.copyToClipboard(this, log) }
+            .setNeutralButton("복사") { _, _ -> Trigger.copyToClipboard(this, all) }
+            .setNegativeButton("지우기") { _, _ -> DiagLog.clear(this) }
             .show()
     }
 }

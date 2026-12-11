@@ -1,6 +1,9 @@
 package com.krumppy.agentbutton
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -23,6 +26,7 @@ class AgentAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        DiagLog.add(this, "접근성 서비스 연결됨")
     }
 
     override fun onDestroy() {
@@ -36,19 +40,20 @@ class AgentAccessibilityService : AccessibilityService() {
         val pkg = event?.packageName?.toString() ?: return
         val job = PendingJobStore.get(this) ?: return
         if (pkg != job.packageName) return
-        start(job, 700)
+        start(job, "앱 화면 감지")
     }
 
-    /** 위젯을 누른 쪽에서 직접 깨운다 (이벤트가 늦게 오거나 안 오는 경우 대비) */
     private fun startFromKick() {
         val job = PendingJobStore.get(this) ?: return
-        start(job, 1200)
+        start(job, "버튼에서 시작")
     }
 
-    private fun start(job: PendingJob, delayMs: Long) {
+    private fun start(job: PendingJob, why: String) {
         if (runningJobId == job.id) return
         runningJobId = job.id
-        handler.postDelayed({ typeStep(job, 0) }, delayMs)
+        DiagLog.add(this, "시작 ($why)")
+        val delay = if (job.openedByLink) 2200L else 900L
+        handler.postDelayed({ typeStep(job, 0) }, delay)
     }
 
     private fun isCurrent(job: PendingJob) = PendingJobStore.get(this)?.id == job.id
@@ -65,40 +70,81 @@ class AgentAccessibilityService : AccessibilityService() {
     private fun typeStep(job: PendingJob, attempt: Int) {
         if (!isCurrent(job)) return
         val root = rootFor(job.packageName)
-        val input = root?.let { NodeFinder.findInput(it, job.inputHint) }
-
         if (!job.needsTyping) {
-            // 공유로 이미 글이 들어간 경우: 보내기만
             handler.postDelayed({ sendStep(job, 0) }, 500)
             return
         }
-
+        val input = root?.let { NodeFinder.findInput(it, job.inputHint) }
         if (input == null) {
-            if (attempt < 16) {
+            if (attempt == 0 || attempt % 6 == 5) {
+                DiagLog.add(this, if (root == null) "대상 앱 화면을 아직 못 읽음 (${attempt + 1}번째)" else "입력창 없음 (${attempt + 1}번째)")
+            }
+            if (attempt < 24) {
                 handler.postDelayed({ typeStep(job, attempt + 1) }, 500)
             } else {
                 fail(job, root, "입력창을 못 찾았어요. 프롬프트는 복사돼 있으니 붙여넣어 주세요")
             }
             return
         }
+        DiagLog.add(this, "입력창 찾음: ${NodeFinder.describe(input).take(60)}")
 
         input.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        input.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        if (!input.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            tap(NodeFinder.bounds(input))
+        }
+        // 키보드가 뜨고 입력창이 준비될 시간을 조금 준다
+        handler.postDelayed({ fillStep(job) }, 350)
+    }
+
+    private fun fillStep(job: PendingJob) {
+        if (!isCurrent(job)) return
+        val root = rootFor(job.packageName)
+        val input = root?.let { NodeFinder.findInput(it, job.inputHint) }
+        if (input == null) {
+            fail(job, root, "입력창이 사라졌어요. 붙여넣고 보내 주세요")
+            return
+        }
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, job.prompt)
         }
-        var ok = input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        if (!ok) ok = input.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-        if (!ok) {
-            fail(job, root, "글자를 넣지 못했어요. 붙여넣고 보내 주세요")
-            return
-        }
+        val setOk = input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        DiagLog.add(this, "글자 넣기(SET_TEXT): ${if (setOk) "성공 응답" else "거부"}")
 
-        if (!job.autoSend) {
-            done(job, "입력했어요. 보내기만 누르세요")
+        handler.postDelayed({ verifyStep(job, triedPaste = false) }, 300)
+    }
+
+    /** 실제로 글자가 들어갔는지 확인하고, 안 들어갔으면 붙여넣기로 한 번 더 */
+    private fun verifyStep(job: PendingJob, triedPaste: Boolean) {
+        if (!isCurrent(job)) return
+        val root = rootFor(job.packageName)
+        val input = root?.let { NodeFinder.findInput(it, job.inputHint) }
+        input?.refresh()
+        val now = input?.text?.toString() ?: ""
+        val inserted = now.contains(job.prompt.trim().take(20))
+        if (inserted) {
+            DiagLog.add(this, "입력 확인됨")
+            if (!job.autoSend) {
+                done(job, "입력했어요. 보내기만 누르세요")
+            } else {
+                handler.postDelayed({ sendStep(job, 0) }, 500)
+            }
             return
         }
-        handler.postDelayed({ sendStep(job, 0) }, 600)
+        if (!triedPaste && input != null) {
+            DiagLog.add(this, "입력창에 글자가 안 보임 (지금: '${now.take(30)}'), 붙여넣기 시도")
+            input.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            val pasteOk = input.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            DiagLog.add(this, "붙여넣기(PASTE): ${if (pasteOk) "성공 응답" else "거부"}")
+            handler.postDelayed({ verifyStep(job, triedPaste = true) }, 400)
+            return
+        }
+        // 확인은 못 했지만 일부 앱은 text를 숨긴다. 자동 보내기면 보내기 버튼 상태로 한 번 더 판단한다.
+        if (job.autoSend) {
+            DiagLog.add(this, "입력 확인 못 함 (앱이 글자를 숨길 수 있음), 보내기 버튼으로 진행")
+            handler.postDelayed({ sendStep(job, 0) }, 400)
+        } else {
+            fail(job, root, "글자를 넣지 못했어요. 붙여넣고 보내 주세요")
+        }
     }
 
     private fun sendStep(job: PendingJob, attempt: Int) {
@@ -107,19 +153,39 @@ class AgentAccessibilityService : AccessibilityService() {
         val input = root?.let { NodeFinder.findInput(it, job.inputHint) }
         val btn = root?.let { NodeFinder.findSend(it, job.sendHints, input) }
 
-        if (btn == null || !NodeFinder.clickUp(btn)) {
+        if (btn == null) {
             if (attempt < 10) {
                 handler.postDelayed({ sendStep(job, attempt + 1) }, 400)
             } else {
-                fail(job, root, "보내기 버튼을 못 찾았어요. 직접 눌러 주세요 (설정 > 실패 기록 참고)")
+                fail(job, root, "보내기 버튼을 못 찾았어요. 직접 눌러 주세요 (앱 > 진단 기록 참고)")
             }
             return
         }
-        done(job, null)
+        DiagLog.add(this, "보내기 버튼 찾음: ${NodeFinder.describe(btn).take(60)}")
+        if (NodeFinder.clickUp(btn)) {
+            DiagLog.add(this, "보내기 누름 (클릭)")
+            done(job, null)
+            return
+        }
+        // 클릭 동작을 안 받는 버튼이면 그 자리를 손가락처럼 누른다
+        val tapped = tap(NodeFinder.bounds(btn))
+        DiagLog.add(this, "보내기 누름 (화면 탭) ${if (tapped) "성공" else "실패"}")
+        if (tapped) done(job, null)
+        else fail(job, root, "보내기를 누르지 못했어요. 직접 눌러 주세요")
+    }
+
+    private fun tap(r: Rect): Boolean {
+        if (r.isEmpty) return false
+        val path = Path().apply { moveTo(r.exactCenterX(), r.exactCenterY()) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 60))
+            .build()
+        return dispatchGesture(gesture, null, null)
     }
 
     private fun done(job: PendingJob, msg: String?) {
         if (isCurrent(job)) PendingJobStore.clear(this)
+        DiagLog.add(this, "끝 ${msg ?: "(보냄)"}")
         msg?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
     }
 
@@ -130,6 +196,7 @@ class AgentAccessibilityService : AccessibilityService() {
             this,
             "[$time] ${job.packageName}\n$msg\n\n화면에서 찾은 것들:\n$summary"
         )
+        DiagLog.add(this, "실패: $msg")
         done(job, msg)
     }
 
@@ -137,9 +204,11 @@ class AgentAccessibilityService : AccessibilityService() {
         @Volatile
         private var instance: AgentAccessibilityService? = null
 
-        fun kick() {
-            val s = instance ?: return
+        /** 서비스가 연결돼 있으면 바로 깨우고 true */
+        fun kick(): Boolean {
+            val s = instance ?: return false
             s.handler.post { s.startFromKick() }
+            return true
         }
     }
 }
