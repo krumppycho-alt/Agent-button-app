@@ -147,35 +147,54 @@ class AgentAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun sendStep(job: PendingJob, attempt: Int) {
+    private fun sendStep(job: PendingJob, attempt: Int, usePosition: Boolean = false) {
         if (!isCurrent(job)) return
         val root = rootFor(job.packageName)
         val input = root?.let { NodeFinder.findInput(it, job.inputHint) }
-        var btn = root?.let { NodeFinder.findSend(it, job.sendHints, input) }
-        if (btn == null && attempt >= 4 && root != null) {
+        var btn = if (usePosition) null else root?.let { NodeFinder.findSend(it, job.sendHints, input) }
+        var byPosition = false
+        if (btn == null && (usePosition || attempt >= 4) && root != null) {
             btn = NodeFinder.findSendByPosition(root, input)
-            if (btn != null) DiagLog.add(this, "단서로는 못 찾아서 입력창 오른쪽 버튼을 보내기로 봄")
+            byPosition = btn != null
+            if (byPosition) DiagLog.add(this, "입력창 오른쪽 버튼을 보내기로 봄")
         }
 
         if (btn == null) {
             if (attempt < 10) {
-                handler.postDelayed({ sendStep(job, attempt + 1) }, 400)
+                handler.postDelayed({ sendStep(job, attempt + 1, usePosition) }, 400)
             } else {
                 fail(job, root, "보내기 버튼을 못 찾았어요. 직접 눌러 주세요 (앱 > 진단 기록 참고)")
             }
             return
         }
-        DiagLog.add(this, "보내기 버튼 찾음: ${NodeFinder.describe(btn).take(60)}")
-        if (NodeFinder.clickUp(btn)) {
-            DiagLog.add(this, "보내기 누름 (클릭)")
+        DiagLog.add(this, "보내기 버튼 찾음: ${NodeFinder.describe(btn).take(60)} ${NodeFinder.bounds(btn).toShortString()}")
+        val clicked = NodeFinder.clickUp(btn)
+        if (!clicked && !tap(NodeFinder.bounds(btn))) {
+            fail(job, root, "보내기를 누르지 못했어요. 직접 눌러 주세요")
+            return
+        }
+        DiagLog.add(this, "보내기 누름 (${if (clicked) "클릭" else "화면 탭"}), 전송 확인 중")
+        handler.postDelayed({ confirmSent(job, triedPosition = byPosition || usePosition) }, 1200)
+    }
+
+    /** 입력창에 글자가 그대로 남아 있으면 안 보내진 것. 위치로 찾은 버튼으로 한 번 더 시도한다 */
+    private fun confirmSent(job: PendingJob, triedPosition: Boolean) {
+        if (!isCurrent(job)) return
+        val root = rootFor(job.packageName)
+        val input = root?.let { NodeFinder.findInput(it, job.inputHint) }
+        input?.refresh()
+        val stillThere = input?.text?.toString()?.contains(job.prompt.trim().take(20)) == true
+        if (!stillThere) {
+            DiagLog.add(this, "전송 확인됨")
             done(job, null)
             return
         }
-        // 클릭 동작을 안 받는 버튼이면 그 자리를 손가락처럼 누른다
-        val tapped = tap(NodeFinder.bounds(btn))
-        DiagLog.add(this, "보내기 누름 (화면 탭) ${if (tapped) "성공" else "실패"}")
-        if (tapped) done(job, null)
-        else fail(job, root, "보내기를 누르지 못했어요. 직접 눌러 주세요")
+        if (!triedPosition) {
+            DiagLog.add(this, "글자가 그대로 남아 있음, 입력창 오른쪽 버튼으로 다시 시도")
+            sendStep(job, 0, usePosition = true)
+        } else {
+            fail(job, root, "보내기를 눌렀지만 전송되지 않았어요. 직접 눌러 주세요")
+        }
     }
 
     private fun tap(r: Rect): Boolean {

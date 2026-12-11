@@ -11,7 +11,8 @@ object NodeFinder {
     /** 보내기 단서와 겹쳐도 보내기 버튼이 아닌 것들 */
     private val NOT_SEND = listOf(
         "voice", "음성", "dictat", "mic", "마이크", "stop", "중지", "attach", "첨부",
-        "camera", "카메라", "photo", "사진", "file", "파일", "share", "공유"
+        "camera", "카메라", "photo", "사진", "file", "파일", "share", "공유",
+        "받아쓰기", "녹음", "record", "더보기", "more", "plus", "추가"
     )
 
     fun walk(root: AccessibilityNodeInfo, visit: (AccessibilityNodeInfo) -> Unit) {
@@ -52,6 +53,18 @@ object NodeFinder {
     }
 
     /** 보내기 버튼: 단서가 들어 있고, 입력창 근처에 있고, 화면 아래쪽에 있는 것 */
+    /**
+     * 보내기 버튼 판단용 단서: 버튼 설명(contentDescription), 뷰 id, 툴팁.
+     * 화면 글자(text)는 버튼 종류일 때만 본다. 입력창 안내 문구("켄에게 메시지 보내기" 같은 것)를
+     * 보내기 버튼으로 착각하지 않기 위해서다.
+     */
+    private fun describeForSend(n: AccessibilityNodeInfo): String {
+        val parts = mutableListOf<CharSequence?>(n.contentDescription, n.viewIdResourceName)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) parts += n.tooltipText
+        if (n.className?.toString()?.contains("Button") == true) parts += n.text
+        return parts.filterNotNull().joinToString(" | ").lowercase()
+    }
+
     fun findSend(
         root: AccessibilityNodeInfo,
         hints: List<String>,
@@ -60,11 +73,16 @@ object NodeFinder {
         if (hints.isEmpty()) return null
         val lower = hints.map { it.lowercase() }
         val inputRect = input?.let { bounds(it) }
+        val inputHintText = input?.hintText?.toString()?.lowercase()?.trim().orEmpty()
         val cands = mutableListOf<AccessibilityNodeInfo>()
         walk(root) { n ->
             if (!n.isVisibleToUser || isInput(n)) return@walk
-            val d = describe(n)
-            if (d.isEmpty() || d.length > 80) return@walk // 긴 글(대화 내용)은 버튼이 아니다
+            val r = bounds(n)
+            // 입력창 안쪽에 있는 것(안내 문구 등)은 보내기 버튼이 아니다
+            if (inputRect != null && inputRect.contains(r.centerX(), r.centerY())) return@walk
+            val d = describeForSend(n)
+            if (d.isEmpty() || d.length > 60) return@walk
+            if (inputHintText.isNotEmpty() && d.contains(inputHintText)) return@walk
             val hit = lower.firstOrNull { d.contains(it) } ?: return@walk
             if (NOT_SEND.any { d.contains(it) && !hit.contains(it) }) return@walk
             cands += n
@@ -76,7 +94,10 @@ object NodeFinder {
                 c >= inputRect.top - 200 && c <= inputRect.bottom + 300
             }
         } else emptyList()
-        return (near.ifEmpty { cands }).maxByOrNull { bounds(it).bottom }
+        // 짧은 설명(진짜 버튼일 가능성 높음) 우선, 같으면 아래쪽
+        return (near.ifEmpty { cands }).minWithOrNull(
+            compareBy<AccessibilityNodeInfo>({ describeForSend(it).length }, { -bounds(it).bottom })
+        )
     }
 
     /**
@@ -93,6 +114,7 @@ object NodeFinder {
             val cy = r.centerY()
             if (cy < ir.top - 150 || cy > ir.bottom + 250) return@walk
             if (r.centerX() <= ir.centerX()) return@walk
+            if (ir.contains(r.centerX(), r.centerY())) return@walk
             val d = describe(n)
             if (NOT_SEND.any { d.contains(it) }) return@walk
             cands += n
