@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- 앱 안 업데이트: 최신 APK 받기와 설치 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- 설치된 앱 목록(런처 앱)만 보기 위해 필요 -->
     <queries>
         <intent>
@@ -73,6 +77,10 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_bar_info" />
         </receiver>
+
+        <receiver
+            android:name=".InstallResultReceiver"
+            android:exported="false" />
 
         <service
             android:name=".AgentAccessibilityService"

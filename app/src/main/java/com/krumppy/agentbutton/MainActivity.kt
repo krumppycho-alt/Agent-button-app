@@ -43,6 +43,8 @@ class MainActivity : Activity() {
             ).apply { setPadding(0, Ui.dp(context, 16), 0, 0) }
         )
         col.addView(Ui.button(this, "진단 기록 보기") { showDiagnostics() })
+        col.addView(Ui.button(this, "업데이트 확인") { Updater.check(this) })
+        col.addView(Ui.text(this, "버전 " + Updater.currentVersion(this).second, 12f))
 
         setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })
     }
