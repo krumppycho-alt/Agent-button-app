@@ -1,0 +1,109 @@
+package com.krumppy.agentbutton
+
+import android.graphics.Rect
+import android.os.Build
+import android.view.accessibility.AccessibilityNodeInfo
+
+/** 앱 화면 구조에서 입력창과 보내기 버튼을 느슨하게 찾는다 (앱 업데이트에 덜 깨지도록) */
+object NodeFinder {
+    private const val MAX_NODES = 4000
+
+    /** 보내기 단서와 겹쳐도 보내기 버튼이 아닌 것들 */
+    private val NOT_SEND = listOf(
+        "voice", "음성", "dictat", "mic", "마이크", "stop", "중지", "attach", "첨부",
+        "camera", "카메라", "photo", "사진", "file", "파일", "share", "공유"
+    )
+
+    fun walk(root: AccessibilityNodeInfo, visit: (AccessibilityNodeInfo) -> Unit) {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var count = 0
+        while (queue.isNotEmpty() && count < MAX_NODES) {
+            val n = queue.removeFirst()
+            count++
+            visit(n)
+            for (i in 0 until n.childCount) {
+                n.getChild(i)?.let { queue.add(it) }
+            }
+        }
+    }
+
+    fun bounds(n: AccessibilityNodeInfo): Rect = Rect().also { n.getBoundsInScreen(it) }
+
+    fun describe(n: AccessibilityNodeInfo): String {
+        val parts = mutableListOf<CharSequence?>(n.text, n.contentDescription, n.viewIdResourceName)
+        parts += n.hintText
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) parts += n.tooltipText
+        return parts.filterNotNull().joinToString(" | ").lowercase()
+    }
+
+    private fun isInput(n: AccessibilityNodeInfo): Boolean =
+        n.isVisibleToUser && (n.isEditable || n.className?.toString()?.contains("EditText") == true)
+
+    /** 입력창: 단서가 있으면 단서에 맞는 것, 없으면 화면 맨 아래 입력창 */
+    fun findInput(root: AccessibilityNodeInfo, inputHint: String): AccessibilityNodeInfo? {
+        val cands = mutableListOf<AccessibilityNodeInfo>()
+        walk(root) { if (isInput(it)) cands += it }
+        if (inputHint.isNotBlank()) {
+            val h = inputHint.lowercase()
+            cands.firstOrNull { describe(it).contains(h) }?.let { return it }
+        }
+        return cands.maxByOrNull { bounds(it).bottom }
+    }
+
+    /** 보내기 버튼: 단서가 들어 있고, 입력창 근처에 있고, 화면 아래쪽에 있는 것 */
+    fun findSend(
+        root: AccessibilityNodeInfo,
+        hints: List<String>,
+        input: AccessibilityNodeInfo?,
+    ): AccessibilityNodeInfo? {
+        if (hints.isEmpty()) return null
+        val lower = hints.map { it.lowercase() }
+        val inputRect = input?.let { bounds(it) }
+        val cands = mutableListOf<AccessibilityNodeInfo>()
+        walk(root) { n ->
+            if (!n.isVisibleToUser || isInput(n)) return@walk
+            val d = describe(n)
+            if (d.isEmpty() || d.length > 80) return@walk // 긴 글(대화 내용)은 버튼이 아니다
+            val hit = lower.firstOrNull { d.contains(it) } ?: return@walk
+            if (NOT_SEND.any { d.contains(it) && !hit.contains(it) }) return@walk
+            cands += n
+        }
+        if (cands.isEmpty()) return null
+        val near = if (inputRect != null) {
+            cands.filter {
+                val c = bounds(it).centerY()
+                c >= inputRect.top - 200 && c <= inputRect.bottom + 300
+            }
+        } else emptyList()
+        return (near.ifEmpty { cands }).maxByOrNull { bounds(it).bottom }
+    }
+
+    /** 눌리는 노드가 나올 때까지 부모로 올라가서 누른다 (Compose 앱은 아이콘이 아니라 부모가 눌리는 경우가 많음) */
+    fun clickUp(n: AccessibilityNodeInfo): Boolean {
+        var cur: AccessibilityNodeInfo? = n
+        var depth = 0
+        while (cur != null && depth < 6) {
+            if (cur.isClickable && cur.isEnabled) {
+                return cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            cur = cur.parent
+            depth++
+        }
+        return false
+    }
+
+    /** 실패 기록용: 화면에 보이는 눌리는 것들의 단서 목록 */
+    fun clickableSummary(root: AccessibilityNodeInfo, limit: Int = 25): String {
+        val lines = mutableListOf<String>()
+        walk(root) { n ->
+            if (lines.size >= limit) return@walk
+            if (n.isVisibleToUser && (n.isClickable || n.isEditable)) {
+                val d = describe(n)
+                val kind = if (n.isEditable) "입력창" else "버튼"
+                lines += "$kind: ${d.ifEmpty { "(단서 없음) " + (n.className ?: "") }}"
+            }
+        }
+        return lines.joinToString("\n")
+    }
+}

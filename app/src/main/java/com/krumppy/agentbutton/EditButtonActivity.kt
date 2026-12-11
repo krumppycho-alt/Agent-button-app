@@ -1,0 +1,188 @@
+package com.krumppy.agentbutton
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
+import android.os.Bundle
+import android.text.InputType
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+
+class EditButtonActivity : Activity() {
+
+    private var original: PromptButton? = null
+    private var pkg: String = PromptButton.PKG_CLAUDE
+
+    private lateinit var labelField: EditText
+    private lateinit var promptField: EditText
+    private lateinit var appButton: android.widget.Button
+    private lateinit var autoSend: CheckBox
+    private lateinit var modeGroup: RadioGroup
+    private lateinit var sendHints: EditText
+    private lateinit var inputHint: EditText
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        original = ButtonStore.get(this, intent.getStringExtra(EXTRA_ID))
+        title = if (original == null) "버튼 추가" else "버튼 수정"
+        original?.let { pkg = it.packageName }
+
+        val col = Ui.column(this)
+
+        col.addView(Ui.text(this, "위젯에 보일 이름", bold = true))
+        labelField = EditText(this).apply { setSingleLine(); hint = "예: 지" }
+        col.addView(labelField)
+
+        col.addView(Ui.text(this, "보낼 앱", bold = true))
+        appButton = Ui.button(this, "") { pickApp() }
+        col.addView(appButton)
+
+        col.addView(Ui.text(this, "프롬프트", bold = true))
+        promptField = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 2
+            hint = "예: 허브 확인해"
+        }
+        col.addView(promptField)
+
+        autoSend = CheckBox(this).apply { text = "입력 후 보내기 버튼까지 자동으로 누르기" }
+        col.addView(autoSend)
+
+        col.addView(Ui.text(this, "넣는 방식", bold = true))
+        modeGroup = RadioGroup(this)
+        FillMode.values().forEachIndexed { i, m ->
+            modeGroup.addView(RadioButton(this).apply { id = 1000 + i; text = m.title })
+        }
+        col.addView(modeGroup)
+        col.addView(
+            Ui.text(
+                this,
+                "자동 입력: 앱을 열고 지금 보던 대화 입력창에 넣어요 (추천).\n" +
+                    "공유로 넣기: 안드로이드 공유로 넣어요. 앱에 따라 새 대화로 열릴 수 있어요.\n" +
+                    "복사만 하고 열기: 접근성 권한 없이 쓰는 방법이에요.",
+                12f
+            )
+        )
+
+        col.addView(Ui.text(this, "고급: 보내기 버튼 단서 (쉼표로 구분)", bold = true))
+        sendHints = EditText(this).apply { setSingleLine() }
+        col.addView(sendHints)
+        col.addView(Ui.text(this, "고급: 입력창 단서 (비우면 화면 맨 아래 입력창)", bold = true))
+        inputHint = EditText(this).apply { setSingleLine(); hint = "예: composer, 메시지" }
+        col.addView(inputHint)
+
+        val row = Ui.row(this)
+        row.addView(Ui.button(this, "저장") { save() }, Ui.weight1())
+        if (original != null) {
+            row.addView(Ui.button(this, "삭제") { confirmDelete() }, Ui.weight1())
+        }
+        col.addView(row)
+        if (original != null) {
+            col.addView(Ui.button(this, "홈 화면에 아이콘 바로가기 추가") { pinShortcut() })
+        }
+
+        val b = original ?: PromptButton(label = "", packageName = pkg, prompt = "")
+        labelField.setText(b.label)
+        promptField.setText(b.prompt)
+        autoSend.isChecked = b.autoSend
+        modeGroup.check(1000 + b.mode.ordinal)
+        sendHints.setText(b.sendHints)
+        inputHint.setText(b.inputHint)
+        updateAppButton()
+
+        setContentView(ScrollView(this).apply { addView(col) })
+    }
+
+    private fun updateAppButton() {
+        appButton.text = "${Ui.appLabel(this, pkg)}  (바꾸기)"
+    }
+
+    private fun pickApp() {
+        val pm = packageManager
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = pm.queryIntentActivities(launcher, 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .distinctBy { it.first }
+            .sortedWith(compareBy<Pair<String, String>> {
+                when (it.first) {
+                    PromptButton.PKG_CHATGPT, PromptButton.PKG_CLAUDE -> 0
+                    else -> 1
+                }
+            }.thenBy { it.second.lowercase() })
+        val names = apps.map { "${it.second}\n${it.first}" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("보낼 앱 고르기")
+            .setItems(names) { _, which ->
+                pkg = apps[which].first
+                updateAppButton()
+            }
+            .show()
+    }
+
+    private fun current(): PromptButton {
+        val modeIndex = (modeGroup.checkedRadioButtonId - 1000).coerceIn(0, FillMode.values().size - 1)
+        return PromptButton(
+            id = original?.id ?: java.util.UUID.randomUUID().toString(),
+            label = labelField.text.toString().trim(),
+            packageName = pkg,
+            prompt = promptField.text.toString(),
+            autoSend = autoSend.isChecked,
+            mode = FillMode.values()[modeIndex],
+            sendHints = sendHints.text.toString().ifBlank { PromptButton.DEFAULT_SEND_HINTS },
+            inputHint = inputHint.text.toString().trim(),
+        )
+    }
+
+    private fun save() {
+        val b = current()
+        if (b.label.isBlank() || b.prompt.isBlank()) {
+            Trigger.toast(this, "이름과 프롬프트를 채워 주세요")
+            return
+        }
+        ButtonStore.upsert(this, b)
+        Widgets.refreshAll(this)
+        finish()
+    }
+
+    private fun confirmDelete() {
+        val b = original ?: return
+        AlertDialog.Builder(this)
+            .setMessage("'${b.label}' 버튼을 지울까요?")
+            .setPositiveButton("지우기") { _, _ ->
+                ButtonStore.delete(this, b.id)
+                Widgets.refreshAll(this)
+                finish()
+            }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
+    private fun pinShortcut() {
+        val b = original ?: return
+        val sm = getSystemService(ShortcutManager::class.java)
+        if (sm == null || !sm.isRequestPinShortcutSupported) {
+            Trigger.toast(this, "이 홈 화면은 바로가기 추가를 지원하지 않아요")
+            return
+        }
+        val intent = Intent(this, TriggerActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            putExtra(TriggerActivity.EXTRA_BUTTON_ID, b.id)
+        }
+        val info = ShortcutInfo.Builder(this, "btn_${b.id}")
+            .setShortLabel(b.label)
+            .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+            .setIntent(intent)
+            .build()
+        sm.requestPinShortcut(info, null)
+    }
+
+    companion object {
+        const val EXTRA_ID = "id"
+    }
+}
