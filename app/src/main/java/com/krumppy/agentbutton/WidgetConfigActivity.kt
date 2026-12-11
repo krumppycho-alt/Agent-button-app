@@ -32,6 +32,6 @@ class WidgetConfigActivity : Activity() {
                 finish()
             })
         }
-        setContentView(ScrollView(this).apply { addView(col) })
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })
     }
 }

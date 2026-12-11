@@ -44,7 +44,7 @@ class MainActivity : Activity() {
         )
         col.addView(Ui.button(this, "진단 기록 보기") { showDiagnostics() })
 
-        setContentView(ScrollView(this).apply { addView(col) })
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })
     }
 
     override fun onResume() {

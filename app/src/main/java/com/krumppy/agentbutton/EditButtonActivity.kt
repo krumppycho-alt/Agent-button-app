@@ -113,7 +113,7 @@ class EditButtonActivity : Activity() {
         linkField.setText(b.link)
         updateAppButton()
 
-        setContentView(ScrollView(this).apply { addView(col) })
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })
     }
 
     private fun updateAppButton() {
