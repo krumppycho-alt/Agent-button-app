@@ -151,7 +151,11 @@ class AgentAccessibilityService : AccessibilityService() {
         if (!isCurrent(job)) return
         val root = rootFor(job.packageName)
         val input = root?.let { NodeFinder.findInput(it, job.inputHint) }
-        val btn = root?.let { NodeFinder.findSend(it, job.sendHints, input) }
+        var btn = root?.let { NodeFinder.findSend(it, job.sendHints, input) }
+        if (btn == null && attempt >= 4 && root != null) {
+            btn = NodeFinder.findSendByPosition(root, input)
+            if (btn != null) DiagLog.add(this, "단서로는 못 찾아서 입력창 오른쪽 버튼을 보내기로 봄")
+        }
 
         if (btn == null) {
             if (attempt < 10) {

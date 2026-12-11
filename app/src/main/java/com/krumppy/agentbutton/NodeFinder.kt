@@ -79,6 +79,27 @@ object NodeFinder {
         return (near.ifEmpty { cands }).maxByOrNull { bounds(it).bottom }
     }
 
+    /**
+     * 단서로 못 찾을 때: 입력창과 같은 줄 오른쪽 끝에 있는 눌리는 버튼.
+     * 글자를 넣은 뒤에는 대부분의 채팅 앱에서 그 자리가 보내기 버튼이다.
+     */
+    fun findSendByPosition(root: AccessibilityNodeInfo, input: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        val ir = input?.let { bounds(it) } ?: return null
+        val cands = mutableListOf<AccessibilityNodeInfo>()
+        walk(root) { n ->
+            if (!n.isVisibleToUser || !n.isClickable || !n.isEnabled || isInput(n)) return@walk
+            val r = bounds(n)
+            if (r.isEmpty || r.width() > ir.width()) return@walk
+            val cy = r.centerY()
+            if (cy < ir.top - 150 || cy > ir.bottom + 250) return@walk
+            if (r.centerX() <= ir.centerX()) return@walk
+            val d = describe(n)
+            if (NOT_SEND.any { d.contains(it) }) return@walk
+            cands += n
+        }
+        return cands.maxWithOrNull(compareBy<AccessibilityNodeInfo>({ bounds(it).right }, { bounds(it).bottom }))
+    }
+
     /** 눌리는 노드가 나올 때까지 부모로 올라가서 누른다 (Compose 앱은 아이콘이 아니라 부모가 눌리는 경우가 많음) */
     fun clickUp(n: AccessibilityNodeInfo): Boolean {
         var cur: AccessibilityNodeInfo? = n
