@@ -22,10 +22,10 @@ class MainActivity : Activity() {
 
         val col = Ui.column(this)
         col.addView(Ui.header(this, getString(R.string.app_name)))
-        statusCard = Ui.card(this, Ui.LIME)
+        statusCard = Ui.card(this)
         status = Ui.text(this, "", 15f, bold = true)
         statusCard.addView(status)
-        a11yButton = Ui.button(this, "접근성 설정 열기 (자동 입력 켜기)", Ui.PURPLE) {
+        a11yButton = Ui.button(this, "접근성 설정 열기 (자동 입력 켜기)", Ui.BLUE) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
         statusCard.addView(a11yButton)
@@ -34,7 +34,7 @@ class MainActivity : Activity() {
         col.addView(Ui.text(this, "내 버튼", 20f, bold = true).apply { setPadding(Ui.dp(context, 4), Ui.dp(context, 14), 0, 0) })
         list = Ui.column(this, 0)
         col.addView(list)
-        col.addView(Ui.button(this, "+ 버튼 추가", Ui.PINK) {
+        col.addView(Ui.button(this, "+ 버튼 추가", Ui.NEUTRAL) {
             startActivity(Intent(this, EditButtonActivity::class.java))
         })
 
@@ -46,8 +46,8 @@ class MainActivity : Activity() {
                 13f
             ).apply { setPadding(0, Ui.dp(context, 16), 0, 0) }
         )
-        col.addView(Ui.button(this, "진단 기록 보기", Ui.BLUE) { showDiagnostics() })
-        col.addView(Ui.button(this, "업데이트 확인", Ui.LIME) { Updater.check(this) })
+        col.addView(Ui.button(this, "진단 기록 보기", Ui.NEUTRAL) { showDiagnostics() })
+        col.addView(Ui.button(this, "업데이트 확인", Ui.NEUTRAL) { Updater.check(this) })
         col.addView(Ui.text(this, "버전 " + Updater.currentVersion(this).second, 12f))
 
         setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })
@@ -66,25 +66,36 @@ class MainActivity : Activity() {
                 "회색으로 막혀 있으면: 설정 > 애플리케이션 > 에이전트 버튼 > 오른쪽 위 ⋮ > 제한된 설정 허용 후 다시 켜기.\n" +
                 "앱을 새로 설치(업데이트)하면 꺼질 수 있으니 다시 확인해 주세요."
         a11yButton.visibility = if (on) View.GONE else View.VISIBLE
-        statusCard.background = Ui.card(this, if (on) Ui.LIME else Ui.ORANGE).background
+        (statusCard.background as? android.graphics.drawable.GradientDrawable)?.setColor(
+            android.graphics.Color.parseColor(if (on) "#EAF7F2" else "#FFF6E8")
+        )
 
         list.removeAllViews()
         val buttons = ButtonStore.all(this)
-        if (buttons.isEmpty()) list.addView(Ui.text(this, "버튼이 없어요."))
+        if (buttons.isEmpty()) {
+            list.addView(android.widget.ImageView(this).apply {
+                setImageResource(R.drawable.empty_state)
+                adjustViewBounds = true
+                contentDescription = "버튼이 없어요"
+            })
+            list.addView(Ui.text(this, "아직 버튼이 없어요. 아래에서 추가해 주세요."))
+        }
         buttons.forEachIndexed { i, b ->
-            val card = Ui.card(this, i)
-            card.addView(Ui.text(this, "${b.label}  →  ${Ui.appLabel(this, b.packageName)}", 16f, bold = true))
+            val tone = Ui.toneFor(b.icon, i)
+            val card = Ui.card(this)
             val sendText = if (b.autoSend) "자동 보내기" else "입력만"
-            card.addView(Ui.text(this, "\"${b.prompt}\"  ·  ${b.mode.title}  ·  $sendText", 13f))
+            card.addView(Ui.agentChip(this, b, i, "${Ui.appLabel(this, b.packageName)} · ${b.mode.title} · $sendText"))
+            card.addView(Ui.text(this, "\"${b.prompt}\"", 14f).apply { setPadding(Ui.dp(context, 4), Ui.dp(context, 8), 0, Ui.dp(context, 2)) })
             val row = Ui.row(this)
-            row.addView(Ui.button(this, "실행", i) { Trigger.fire(this, b) }, Ui.weight1())
-            row.addView(Ui.button(this, "수정", Ui.PURPLE) {
+            row.addView(Ui.button(this, "실행", tone) { Trigger.fire(this, b) }, Ui.weight1())
+            row.addView(Ui.button(this, "수정", Ui.NEUTRAL) {
                 startActivity(Intent(this, EditButtonActivity::class.java).putExtra(EditButtonActivity.EXTRA_ID, b.id))
             }, Ui.weight1())
-            row.addView(Ui.button(this, "▲", Ui.BLUE) { ButtonStore.move(this, b.id, -1); changed() }, Ui.wrap())
-            row.addView(Ui.button(this, "▼", Ui.BLUE) { ButtonStore.move(this, b.id, 1); changed() }, Ui.wrap())
+            row.addView(Ui.button(this, "▲", Ui.NEUTRAL) { ButtonStore.move(this, b.id, -1); changed() }, Ui.wrap())
+            row.addView(Ui.button(this, "▼", Ui.NEUTRAL) { ButtonStore.move(this, b.id, 1); changed() }, Ui.wrap())
             card.addView(row)
             list.addView(card)
+            Ui.enter(card)
         }
     }
 

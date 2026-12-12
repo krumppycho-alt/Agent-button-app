@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_bg">#E6141414</color>
-    <color name="widget_btn">#FF2B2B2B</color>
     <color name="widget_text">#FFFFFFFF</color>
-    <color name="icon_bg">#FFFFE3F1</color>
-    <color name="icon_fg">#FFFF4F9A</color>
-    <color name="app_bg">#FFFFF4FA</color>
-    <color name="ink">#FF2B2140</color>
-    <color name="accent">#FFFF4F9A</color>
+    <color name="app_bg">#FFF1F4F9</color>
+    <color name="ink">#FF16213A</color>
+    <color name="accent">#FF3D6BE0</color>
 </resources>

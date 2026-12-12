@@ -24,6 +24,7 @@ class EditButtonActivity : Activity() {
     private lateinit var appButton: android.widget.Button
     private lateinit var autoSend: CheckBox
     private lateinit var modeGroup: RadioGroup
+    private lateinit var iconGroup: RadioGroup
     private lateinit var sendHints: EditText
     private lateinit var inputHint: EditText
     private lateinit var linkField: EditText
@@ -42,7 +43,7 @@ class EditButtonActivity : Activity() {
         col.addView(labelField)
 
         col.addView(Ui.text(this, "보낼 앱", bold = true))
-        appButton = Ui.button(this, "", Ui.PURPLE) { pickApp() }
+        appButton = Ui.button(this, "", Ui.NEUTRAL) { pickApp() }
         col.addView(appButton)
 
         col.addView(Ui.text(this, "열 링크 (선택)", bold = true))
@@ -71,6 +72,23 @@ class EditButtonActivity : Activity() {
         autoSend = CheckBox(this).apply { text = "입력 후 보내기 버튼까지 자동으로 누르기" }
         col.addView(autoSend)
 
+        col.addView(Ui.text(this, "상징 아이콘", bold = true))
+        iconGroup = RadioGroup(this)
+        AgentIcon.values().forEachIndexed { i, ic ->
+            iconGroup.addView(RadioButton(this).apply {
+                id = 3000 + i
+                text = ic.title
+                Ui.iconRes(ic)?.let { res ->
+                    val d = getDrawable(res)!!.mutate()
+                    val size = Ui.dp(context, 28)
+                    d.setBounds(0, 0, size, size)
+                    setCompoundDrawablesRelative(null, null, d, null)
+                    compoundDrawablePadding = Ui.dp(context, 8)
+                }
+            })
+        }
+        col.addView(iconGroup)
+
         col.addView(Ui.text(this, "넣는 방식", bold = true))
         modeGroup = RadioGroup(this)
         FillMode.values().forEachIndexed { i, m ->
@@ -95,13 +113,13 @@ class EditButtonActivity : Activity() {
         col.addView(inputHint)
 
         val row = Ui.row(this)
-        row.addView(Ui.button(this, "저장", Ui.PINK) { save() }, Ui.weight1())
+        row.addView(Ui.button(this, "저장", Ui.BLUE) { save() }, Ui.weight1())
         if (original != null) {
-            row.addView(Ui.button(this, "삭제", Ui.ORANGE) { confirmDelete() }, Ui.weight1())
+            row.addView(Ui.button(this, "삭제", Ui.PINK) { confirmDelete() }, Ui.weight1())
         }
         col.addView(row)
         if (original != null) {
-            col.addView(Ui.button(this, "홈 화면에 아이콘 바로가기 추가", Ui.BLUE) { pinShortcut() })
+            col.addView(Ui.button(this, "홈 화면에 아이콘 바로가기 추가", Ui.NEUTRAL) { pinShortcut() })
         }
 
         val b = original ?: PromptButton(label = "", packageName = pkg, prompt = "")
@@ -109,6 +127,7 @@ class EditButtonActivity : Activity() {
         promptField.setText(b.prompt)
         autoSend.isChecked = b.autoSend
         modeGroup.check(1000 + b.mode.ordinal)
+        iconGroup.check(3000 + b.icon.ordinal)
         sendHints.setText(b.sendHints)
         inputHint.setText(b.inputHint)
         linkField.setText(b.link)
@@ -152,6 +171,7 @@ class EditButtonActivity : Activity() {
             prompt = promptField.text.toString(),
             autoSend = autoSend.isChecked,
             mode = FillMode.values()[modeIndex],
+            icon = AgentIcon.values()[(iconGroup.checkedRadioButtonId - 3000).coerceIn(0, AgentIcon.values().size - 1)],
             sendHints = sendHints.text.toString().ifBlank { PromptButton.DEFAULT_SEND_HINTS },
             inputHint = inputHint.text.toString().trim(),
             link = linkField.text.toString().trim(),
@@ -195,7 +215,7 @@ class EditButtonActivity : Activity() {
         }
         val info = ShortcutInfo.Builder(this, "btn_${b.id}")
             .setShortLabel(b.label)
-            .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+            .setIcon(Icon.createWithResource(this, Ui.iconRes(b.icon) ?: R.mipmap.ic_launcher))
             .setIntent(intent)
             .build()
         sm.requestPinShortcut(info, null)

@@ -64,7 +64,7 @@ class WidgetConfigActivity : Activity() {
         col.addView(list)
         renderLabels(buttons)
 
-        col.addView(Ui.button(this, "위젯에 적용") {
+        col.addView(Ui.button(this, "위젯에 적용", Ui.BLUE) {
             if (picked.isEmpty()) {
                 Trigger.toast(this, "버튼을 하나 이상 골라 주세요")
                 return@button

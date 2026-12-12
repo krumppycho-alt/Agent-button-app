@@ -11,84 +11,131 @@
         android:id="@+id/empty"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/balloon_purple"
+        android:background="@drawable/soft_pill_neutral"
         android:gravity="center"
-        android:paddingBottom="5dp"
         android:text="눌러서 설정"
-        android:textColor="#FFFFFFFF"
+        android:textColor="#FF16213A"
         android:textStyle="bold"
         android:visibility="gone" />
 
-    <TextView
+    <LinearLayout
         android:id="@+id/slot0"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
         android:layout_margin="3dp"
-        android:background="@drawable/balloon_pink"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:maxLines="2"
-        android:paddingBottom="5dp"
-        android:shadowColor="#55000000"
-        android:shadowDy="2"
-        android:shadowRadius="3"
-        android:textColor="#FFFFFFFF"
-        android:textSize="17sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
-    <TextView
+        android:layout_weight="1"
+        android:background="@drawable/soft_pill_neutral"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:visibility="gone">
+        <ImageView
+            android:id="@+id/icon0"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginEnd="10dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter" />
+        <TextView
+            android:id="@+id/label0"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#FF16213A"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+    <LinearLayout
         android:id="@+id/slot1"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
         android:layout_margin="3dp"
-        android:background="@drawable/balloon_blue"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:maxLines="2"
-        android:paddingBottom="5dp"
-        android:shadowColor="#55000000"
-        android:shadowDy="2"
-        android:shadowRadius="3"
-        android:textColor="#FFFFFFFF"
-        android:textSize="17sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
-    <TextView
+        android:layout_weight="1"
+        android:background="@drawable/soft_pill_neutral"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:visibility="gone">
+        <ImageView
+            android:id="@+id/icon1"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginEnd="10dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter" />
+        <TextView
+            android:id="@+id/label1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#FF16213A"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+    <LinearLayout
         android:id="@+id/slot2"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
         android:layout_margin="3dp"
-        android:background="@drawable/balloon_lime"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:maxLines="2"
-        android:paddingBottom="5dp"
-        android:shadowColor="#55000000"
-        android:shadowDy="2"
-        android:shadowRadius="3"
-        android:textColor="#FFFFFFFF"
-        android:textSize="17sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
-    <TextView
+        android:layout_weight="1"
+        android:background="@drawable/soft_pill_neutral"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:visibility="gone">
+        <ImageView
+            android:id="@+id/icon2"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginEnd="10dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter" />
+        <TextView
+            android:id="@+id/label2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#FF16213A"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+    <LinearLayout
         android:id="@+id/slot3"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
         android:layout_margin="3dp"
-        android:background="@drawable/balloon_orange"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:maxLines="2"
-        android:paddingBottom="5dp"
-        android:shadowColor="#55000000"
-        android:shadowDy="2"
-        android:shadowRadius="3"
-        android:textColor="#FFFFFFFF"
-        android:textSize="17sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
+        android:layout_weight="1"
+        android:background="@drawable/soft_pill_neutral"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:visibility="gone">
+        <ImageView
+            android:id="@+id/icon3"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginEnd="10dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter" />
+        <TextView
+            android:id="@+id/label3"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#FF16213A"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 </LinearLayout>

@@ -15,6 +15,25 @@ enum class FillMode(val title: String) {
     CLIPBOARD("복사만 하고 열기");
 }
 
+/** 버튼 상징 (Soft Signal): 색과 모양으로 구분. 피아는 모양만 추가했고 보낼 앱은 버튼 설정을 따른다 */
+enum class AgentIcon(val title: String) {
+    KEN("켄 (파랑 십자)"),
+    JI("지 (분홍 겹원)"),
+    PIA("피아 (보라 별)"),
+    HUB("허브 (초록 격자)"),
+    NONE("없음");
+
+    companion object {
+        fun guess(label: String, pkg: String): AgentIcon = when {
+            label.contains("켄") || pkg == PromptButton.PKG_CHATGPT -> KEN
+            label.contains("피아") -> PIA
+            label.contains("허브") -> HUB
+            label.contains("지") || pkg == PromptButton.PKG_CLAUDE -> JI
+            else -> NONE
+        }
+    }
+}
+
 data class PromptButton(
     val id: String = UUID.randomUUID().toString(),
     val label: String,
@@ -28,6 +47,7 @@ data class PromptButton(
     val inputHint: String = "",
     /** 선택: 앱 대신 이 링크로 연다 (예: ChatGPT의 GPT 링크 chatgpt.com/g/... 나 대화 링크) */
     val link: String = "",
+    val icon: AgentIcon = AgentIcon.guess(label, packageName),
 ) {
     fun sendHintList(): List<String> =
         sendHints.split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -42,6 +62,7 @@ data class PromptButton(
         put("sendHints", sendHints)
         put("inputHint", inputHint)
         put("link", link)
+        put("icon", icon.name)
     }
 
     companion object {
@@ -59,6 +80,8 @@ data class PromptButton(
             sendHints = o.optString("sendHints", DEFAULT_SEND_HINTS),
             inputHint = o.optString("inputHint", ""),
             link = o.optString("link", ""),
+            icon = runCatching { AgentIcon.valueOf(o.optString("icon")) }
+                .getOrElse { AgentIcon.guess(o.optString("label"), o.optString("packageName")) },
         )
     }
 }

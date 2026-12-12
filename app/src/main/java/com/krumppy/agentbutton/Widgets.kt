@@ -71,6 +71,8 @@ object Widgets {
     }
 
     private val SLOTS = intArrayOf(R.id.slot0, R.id.slot1, R.id.slot2, R.id.slot3)
+    private val ICONS = intArrayOf(R.id.icon0, R.id.icon1, R.id.icon2, R.id.icon3)
+    private val LABELS = intArrayOf(R.id.label0, R.id.label1, R.id.label2, R.id.label3)
 
     fun update(ctx: Context, mgr: AppWidgetManager, widgetId: Int) {
         val cfg = load(ctx, widgetId)
@@ -84,8 +86,19 @@ object Widgets {
             if (b == null) {
                 views.setViewVisibility(slot, View.GONE)
             } else {
+                val tone = Ui.toneFor(b.icon, i)
                 views.setViewVisibility(slot, View.VISIBLE)
-                views.setTextViewText(slot, b.label)
+                views.setInt(slot, "setBackgroundResource", tone.pill)
+                val res = Ui.iconRes(b.icon)
+                if (res != null) {
+                    views.setViewVisibility(ICONS[i], View.VISIBLE)
+                    views.setImageViewResource(ICONS[i], res)
+                } else {
+                    views.setViewVisibility(ICONS[i], View.GONE)
+                }
+                views.setTextViewText(LABELS[i], b.label)
+                views.setTextColor(LABELS[i], tone.ink)
+                views.setContentDescription(slot, "${b.label}에게 ${b.prompt} 보내기")
                 views.setOnClickPendingIntent(slot, fireIntent(ctx, b.id, widgetId * 10 + i))
             }
         }
