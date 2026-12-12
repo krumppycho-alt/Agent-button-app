@@ -13,7 +13,18 @@ import android.widget.Toast
 /** 버튼 1개를 실행: 프롬프트 복사 → 할 일 등록 → 대상 앱(또는 링크) 열기 */
 object Trigger {
 
+    private var lastFireId: String? = null
+    private var lastFireAt = 0L
+
     fun fire(ctx: Context, b: PromptButton) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (b.id == lastFireId && now - lastFireAt < 4000) {
+            DiagLog.add(ctx, "'${b.label}' 4초 안에 다시 눌려서 무시 (중복 전송 방지)")
+            toast(ctx, "방금 보냈어요. 잠시 후 다시 눌러 주세요")
+            return
+        }
+        lastFireId = b.id
+        lastFireAt = now
         copyToClipboard(ctx, b.prompt)
 
         val serviceOn = isServiceEnabled(ctx)

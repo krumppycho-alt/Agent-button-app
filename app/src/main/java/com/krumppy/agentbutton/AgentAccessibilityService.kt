@@ -167,33 +167,48 @@ class AgentAccessibilityService : AccessibilityService() {
             }
             return
         }
+        if (!btn.isEnabled) {
+            if (attempt < 10) {
+                handler.postDelayed({ sendStep(job, attempt + 1, usePosition) }, 400)
+            } else {
+                fail(job, root, "보내기 버튼이 비활성 상태예요. 직접 눌러 주세요")
+            }
+            return
+        }
         DiagLog.add(this, "보내기 버튼 찾음: ${NodeFinder.describe(btn).take(60)} ${NodeFinder.bounds(btn).toShortString()}")
-        val clicked = NodeFinder.clickUp(btn)
-        if (!clicked && !tap(NodeFinder.bounds(btn))) {
+        // 화면 좌표 탭은 쓰지 않는다. 같은 자리가 '중지' 버튼으로 바뀌면 엉뚱한 걸 누를 수 있어서.
+        if (!NodeFinder.clickUp(btn)) {
             fail(job, root, "보내기를 누르지 못했어요. 직접 눌러 주세요")
             return
         }
-        DiagLog.add(this, "보내기 누름 (${if (clicked) "클릭" else "화면 탭"}), 전송 확인 중")
-        handler.postDelayed({ confirmSent(job, triedPosition = byPosition || usePosition) }, 1200)
+        DiagLog.add(this, "보내기 누름 (클릭), 전송 확인 중")
+        handler.postDelayed({ confirmSent(job, triedPosition = byPosition || usePosition, check = 0) }, 1500)
     }
 
-    /** 입력창에 글자가 그대로 남아 있으면 안 보내진 것. 위치로 찾은 버튼으로 한 번 더 시도한다 */
-    private fun confirmSent(job: PendingJob, triedPosition: Boolean) {
+    /**
+     * 입력창에 글자가 그대로 남아 있으면 아직 안 보내진 것.
+     * 앱이 느릴 수 있으니 두 번 더 지켜본 뒤에만, 딱 한 번 다른 버튼으로 다시 누른다.
+     */
+    private fun confirmSent(job: PendingJob, triedPosition: Boolean, check: Int) {
         if (!isCurrent(job)) return
         val root = rootFor(job.packageName)
         val input = root?.let { NodeFinder.findInput(it, job.inputHint) }
         input?.refresh()
         val stillThere = input?.text?.toString()?.contains(job.prompt.trim().take(20)) == true
         if (!stillThere) {
-            DiagLog.add(this, "전송 확인됨")
+            DiagLog.add(this, "입력창이 비워짐, 보낸 것으로 봄 (말풍선은 직접 확인)")
             done(job, null)
             return
         }
+        if (check < 2) {
+            handler.postDelayed({ confirmSent(job, triedPosition, check + 1) }, 1000)
+            return
+        }
         if (!triedPosition) {
-            DiagLog.add(this, "글자가 그대로 남아 있음, 입력창 오른쪽 버튼으로 다시 시도")
+            DiagLog.add(this, "3.5초 지나도 글자가 그대로, 입력창 오른쪽 버튼으로 한 번만 다시 시도")
             sendStep(job, 0, usePosition = true)
         } else {
-            fail(job, root, "보내기를 눌렀지만 전송되지 않았어요. 직접 눌러 주세요")
+            fail(job, root, "보내기를 눌렀지만 전송을 확인하지 못했어요. 직접 눌러 주세요 (다시 누르지 않음)")
         }
     }
 
