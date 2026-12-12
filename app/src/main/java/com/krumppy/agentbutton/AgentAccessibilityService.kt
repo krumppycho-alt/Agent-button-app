@@ -221,10 +221,19 @@ class AgentAccessibilityService : AccessibilityService() {
         return dispatchGesture(gesture, null, null)
     }
 
-    private fun done(job: PendingJob, msg: String?) {
-        if (isCurrent(job)) PendingJobStore.clear(this)
+    private fun done(job: PendingJob, msg: String?, failed: Boolean = false) {
+        val current = isCurrent(job)
+        if (current) PendingJobStore.clear(this)
         DiagLog.add(this, "끝 ${msg ?: "(보냄)"}")
         msg?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
+        if (current) {
+            val outcome = when {
+                msg == null -> "보냄"
+                failed -> "실패 ($msg)"
+                else -> "입력만 함"
+            }
+            GroupRunner.onJobFinished(this, job.packageName, outcome)
+        }
     }
 
     private fun fail(job: PendingJob, root: AccessibilityNodeInfo?, msg: String) {
@@ -235,7 +244,7 @@ class AgentAccessibilityService : AccessibilityService() {
             "[$time] ${job.packageName}\n$msg\n\n화면에서 찾은 것들:\n$summary"
         )
         DiagLog.add(this, "실패: $msg")
-        done(job, msg)
+        done(job, msg, failed = true)
     }
 
     companion object {

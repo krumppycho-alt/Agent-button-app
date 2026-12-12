@@ -48,6 +48,10 @@ data class PromptButton(
     /** 선택: 앱 대신 이 링크로 연다 (예: ChatGPT의 GPT 링크 chatgpt.com/g/... 나 대화 링크) */
     val link: String = "",
     val icon: AgentIcon = AgentIcon.guess(label, packageName),
+    /** 전체 호출 버튼이면 true: 앱을 직접 열지 않고 다른 버튼들에 이 프롬프트를 차례로 보낸다 */
+    val group: Boolean = false,
+    /** 전체 호출 대상 버튼 id. 비우면 전체 호출이 아닌 모든 버튼 (목록 순서대로) */
+    val members: List<String> = emptyList(),
 ) {
     fun sendHintList(): List<String> =
         sendHints.split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -63,6 +67,8 @@ data class PromptButton(
         put("inputHint", inputHint)
         put("link", link)
         put("icon", icon.name)
+        put("group", group)
+        put("members", JSONArray(members))
     }
 
     companion object {
@@ -82,6 +88,8 @@ data class PromptButton(
             link = o.optString("link", ""),
             icon = runCatching { AgentIcon.valueOf(o.optString("icon")) }
                 .getOrElse { AgentIcon.guess(o.optString("label"), o.optString("packageName")) },
+            group = o.optBoolean("group", false),
+            members = o.optJSONArray("members")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
         )
     }
 }
@@ -92,17 +100,43 @@ object ButtonStore {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    private const val KEY_GROUP_SEEDED = "group_seeded"
+    const val GROUP_PROMPT = "허브 확인하고 지금 진행 상황을 3줄로 보고해줘"
+
+    fun groupDefault() = PromptButton(
+        id = "all", label = "전체 호출", packageName = "", prompt = GROUP_PROMPT,
+        icon = AgentIcon.HUB, group = true,
+    )
+
     fun defaults(): List<PromptButton> = listOf(
         PromptButton(id = "ken", label = "켄", packageName = PromptButton.PKG_CHATGPT, prompt = "허브 확인해"),
         PromptButton(id = "ji", label = "지", packageName = PromptButton.PKG_CLAUDE, prompt = "허브 확인해"),
+        groupDefault(),
     )
 
     fun all(ctx: Context): List<PromptButton> {
-        val raw = prefs(ctx).getString(KEY, null) ?: return defaults().also { saveAll(ctx, it) }
-        return runCatching {
+        val raw = prefs(ctx).getString(KEY, null)
+        if (raw == null) {
+            prefs(ctx).edit().putBoolean(KEY_GROUP_SEEDED, true).apply()
+            return defaults().also { saveAll(ctx, it) }
+        }
+        val list = runCatching {
             val arr = JSONArray(raw)
             (0 until arr.length()).map { PromptButton.fromJson(arr.getJSONObject(it)) }
         }.getOrDefault(emptyList())
+        // 이전 버전 사용자에게도 전체 호출 버튼을 한 번만 넣어 준다 (지우면 다시 안 생김)
+        if (!prefs(ctx).getBoolean(KEY_GROUP_SEEDED, false)) {
+            prefs(ctx).edit().putBoolean(KEY_GROUP_SEEDED, true).apply()
+            if (list.none { it.group }) return (list + groupDefault()).also { saveAll(ctx, it) }
+        }
+        return list
+    }
+
+    /** 전체 호출 버튼이 실제로 보낼 버튼들 (전체 호출 버튼끼리는 제외) */
+    fun membersOf(ctx: Context, g: PromptButton): List<PromptButton> {
+        val singles = all(ctx).filter { !it.group }
+        return if (g.members.isEmpty()) singles
+        else singles.filter { it.id in g.members }
     }
 
     fun get(ctx: Context, id: String?): PromptButton? =

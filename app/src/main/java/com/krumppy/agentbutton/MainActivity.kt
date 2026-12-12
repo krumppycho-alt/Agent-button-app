@@ -37,6 +37,9 @@ class MainActivity : Activity() {
         col.addView(Ui.button(this, "+ 버튼 추가", Ui.NEUTRAL) {
             startActivity(Intent(this, EditButtonActivity::class.java))
         })
+        col.addView(Ui.button(this, "+ 전체 호출 버튼 추가", Ui.NEUTRAL) {
+            startActivity(Intent(this, EditButtonActivity::class.java).putExtra(EditButtonActivity.EXTRA_GROUP, true))
+        })
 
         col.addView(
             Ui.text(
@@ -84,7 +87,9 @@ class MainActivity : Activity() {
             val tone = Ui.toneFor(b.icon, i)
             val card = Ui.card(this)
             val sendText = if (b.autoSend) "자동 보내기" else "입력만"
-            card.addView(Ui.agentChip(this, b, i, "${Ui.appLabel(this, b.packageName)} · ${b.mode.title} · $sendText"))
+            val sub = if (b.group) "전체 호출 → " + ButtonStore.membersOf(this, b).joinToString(", ") { it.label }.ifBlank { "대상 없음" }
+                else "${Ui.appLabel(this, b.packageName)} · ${b.mode.title} · $sendText"
+            card.addView(Ui.agentChip(this, b, i, sub))
             card.addView(Ui.text(this, "\"${b.prompt}\"", 14f).apply { setPadding(Ui.dp(context, 4), Ui.dp(context, 8), 0, Ui.dp(context, 2)) })
             val row = Ui.row(this)
             row.addView(Ui.button(this, "실행", tone) { Trigger.fire(this, b) }, Ui.weight1())

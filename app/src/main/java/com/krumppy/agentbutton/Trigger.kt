@@ -16,15 +16,26 @@ object Trigger {
     private var lastFireId: String? = null
     private var lastFireAt = 0L
 
-    fun fire(ctx: Context, b: PromptButton) {
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (b.id == lastFireId && now - lastFireAt < 4000) {
-            DiagLog.add(ctx, "'${b.label}' 4초 안에 다시 눌려서 무시 (중복 전송 방지)")
-            toast(ctx, "방금 보냈어요. 잠시 후 다시 눌러 주세요")
-            return
+    /** @return 접근성 서비스가 이어서 입력·전송할 일을 남겼으면 true */
+    fun fire(ctx: Context, b: PromptButton, fromGroup: Boolean = false): Boolean {
+        if (!fromGroup) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (b.id == lastFireId && now - lastFireAt < 4000) {
+                DiagLog.add(ctx, "'${b.label}' 4초 안에 다시 눌려서 무시 (중복 전송 방지)")
+                toast(ctx, "방금 보냈어요. 잠시 후 다시 눌러 주세요")
+                return false
+            }
+            lastFireId = b.id
+            lastFireAt = now
+            if (b.group) {
+                GroupRunner.start(ctx, b)
+                return false
+            }
+            if (GroupRunner.isRunning(ctx)) {
+                toast(ctx, "전체 호출이 진행 중이에요. 끝나면 다시 눌러 주세요")
+                return false
+            }
         }
-        lastFireId = b.id
-        lastFireAt = now
         copyToClipboard(ctx, b.prompt)
 
         val serviceOn = isServiceEnabled(ctx)
@@ -73,7 +84,7 @@ object Trigger {
         if (launchIntent == null) {
             DiagLog.add(ctx, "앱을 찾을 수 없음: ${b.packageName}")
             toast(ctx, "앱을 찾을 수 없어요: ${b.packageName}")
-            return
+            return false
         }
 
         val wantsService = b.mode != FillMode.CLIPBOARD && (needsTyping || b.autoSend)
@@ -102,7 +113,7 @@ object Trigger {
             PendingJobStore.clear(ctx)
             DiagLog.add(ctx, "앱을 열지 못함: ${e.message}")
             toast(ctx, "앱을 열지 못했어요")
-            return
+            return false
         }
 
         when {
@@ -114,6 +125,7 @@ object Trigger {
             b.mode == FillMode.CLIPBOARD -> toast(ctx, "프롬프트를 복사했어요. 붙여넣고 보내 주세요")
             !serviceOn -> toast(ctx, "자동 입력(접근성)이 꺼져 있어서 복사만 했어요. 앱에서 켜 주세요")
         }
+        return wantsService && serviceOn
     }
 
     fun copyToClipboard(ctx: Context, text: String) {

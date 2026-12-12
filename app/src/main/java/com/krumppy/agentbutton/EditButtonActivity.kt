@@ -28,6 +28,11 @@ class EditButtonActivity : Activity() {
     private lateinit var sendHints: EditText
     private lateinit var inputHint: EditText
     private lateinit var linkField: EditText
+    private lateinit var groupBox: CheckBox
+    private val memberBoxes = mutableListOf<Pair<String, CheckBox>>()
+    /** 전체 호출 버튼일 때 숨기는 칸들 */
+    private val singleOnly = mutableListOf<android.view.View>()
+    private lateinit var memberSection: android.widget.LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,10 +47,30 @@ class EditButtonActivity : Activity() {
         labelField = Ui.field(EditText(this)).apply { setSingleLine(); hint = "예: 지" }
         col.addView(labelField)
 
-        col.addView(Ui.text(this, "보낼 앱", bold = true))
+        groupBox = CheckBox(this).apply {
+            text = "전체 호출 버튼 (아래 버튼들에 같은 프롬프트를 차례로 보내기)"
+            setOnCheckedChangeListener { _, _ -> applyGroupVisibility() }
+        }
+        col.addView(groupBox)
+        memberSection = Ui.column(this, 0)
+        memberSection.addView(Ui.text(this, "보낼 대상 (아무것도 안 고르면 모든 버튼)", bold = true))
+        ButtonStore.all(this).filter { !it.group && it.id != original?.id }.forEach { m ->
+            val box = CheckBox(this).apply { text = "${m.label}  (${Ui.appLabel(context, m.packageName)})" }
+            memberBoxes.add(m.id to box)
+            memberSection.addView(box)
+        }
+        memberSection.addView(
+            Ui.text(this, "앱을 하나씩 열어야 해서 위 순서대로 보내요. 한 명이 끝나면 다음으로 넘어가고, 결과는 진단 기록에 남아요.", 12f)
+        )
+        col.addView(memberSection)
+
+        val appTitle = Ui.text(this, "보낼 앱", bold = true)
+        col.addView(appTitle)
         appButton = Ui.button(this, "", Ui.NEUTRAL) { pickApp() }
         col.addView(appButton)
+        singleOnly += listOf(appTitle, appButton)
 
+        val singleStart = col.childCount
         col.addView(Ui.text(this, "열 링크 (선택)", bold = true))
         linkField = Ui.field(EditText(this)).apply {
             setSingleLine()
@@ -60,6 +85,7 @@ class EditButtonActivity : Activity() {
                 12f
             )
         )
+        for (i in singleStart until col.childCount) singleOnly += col.getChildAt(i)
 
         col.addView(Ui.text(this, "프롬프트", bold = true))
         promptField = Ui.field(EditText(this)).apply {
@@ -71,6 +97,7 @@ class EditButtonActivity : Activity() {
 
         autoSend = CheckBox(this).apply { text = "입력 후 보내기 버튼까지 자동으로 누르기" }
         col.addView(autoSend)
+        singleOnly += autoSend
 
         col.addView(Ui.text(this, "상징 아이콘", bold = true))
         iconGroup = RadioGroup(this)
@@ -89,6 +116,7 @@ class EditButtonActivity : Activity() {
         }
         col.addView(iconGroup)
 
+        val modeStart = col.childCount
         col.addView(Ui.text(this, "넣는 방식", bold = true))
         modeGroup = RadioGroup(this)
         FillMode.values().forEachIndexed { i, m ->
@@ -111,6 +139,7 @@ class EditButtonActivity : Activity() {
         col.addView(Ui.text(this, "고급: 입력창 단서 (비우면 화면 맨 아래 입력창)", bold = true))
         inputHint = Ui.field(EditText(this)).apply { setSingleLine(); hint = "예: composer, 메시지" }
         col.addView(inputHint)
+        for (i in modeStart until col.childCount) singleOnly += col.getChildAt(i)
 
         val row = Ui.row(this)
         row.addView(Ui.button(this, "저장", Ui.BLUE) { save() }, Ui.weight1())
@@ -131,9 +160,20 @@ class EditButtonActivity : Activity() {
         sendHints.setText(b.sendHints)
         inputHint.setText(b.inputHint)
         linkField.setText(b.link)
+        groupBox.isChecked = b.group
+        memberBoxes.forEach { (id, box) -> box.isChecked = id in b.members }
+        if (original == null) groupBox.isChecked = intent.getBooleanExtra(EXTRA_GROUP, false)
         updateAppButton()
+        applyGroupVisibility()
 
         setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })
+    }
+
+    private fun applyGroupVisibility() {
+        val g = groupBox.isChecked
+        singleOnly.forEach { it.visibility = if (g) android.view.View.GONE else android.view.View.VISIBLE }
+        memberSection.visibility = if (g) android.view.View.VISIBLE else android.view.View.GONE
+        if (g && promptField.text.isNullOrBlank()) promptField.setText(ButtonStore.GROUP_PROMPT)
     }
 
     private fun updateAppButton() {
@@ -175,7 +215,9 @@ class EditButtonActivity : Activity() {
             sendHints = sendHints.text.toString().ifBlank { PromptButton.DEFAULT_SEND_HINTS },
             inputHint = inputHint.text.toString().trim(),
             link = linkField.text.toString().trim(),
-        )
+            group = groupBox.isChecked,
+            members = if (groupBox.isChecked) memberBoxes.filter { it.second.isChecked }.map { it.first } else emptyList(),
+        ).let { if (it.group) it.copy(packageName = "", icon = if (it.icon == AgentIcon.NONE) AgentIcon.HUB else it.icon) else it }
     }
 
     private fun save() {
@@ -223,5 +265,6 @@ class EditButtonActivity : Activity() {
 
     companion object {
         const val EXTRA_ID = "id"
+        const val EXTRA_GROUP = "group"
     }
 }
