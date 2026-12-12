@@ -12,7 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
-        android:text="버튼을 추가하세요"
+        android:text="눌러서 설정"
         android:textColor="@color/widget_text"
         android:visibility="gone" />
 
@@ -30,7 +30,6 @@
         android:textSize="15sp"
         android:textStyle="bold"
         android:visibility="gone" />
-
     <TextView
         android:id="@+id/slot1"
         android:layout_width="0dp"
@@ -45,7 +44,6 @@
         android:textSize="15sp"
         android:textStyle="bold"
         android:visibility="gone" />
-
     <TextView
         android:id="@+id/slot2"
         android:layout_width="0dp"
@@ -60,7 +58,6 @@
         android:textSize="15sp"
         android:textStyle="bold"
         android:visibility="gone" />
-
     <TextView
         android:id="@+id/slot3"
         android:layout_width="0dp"

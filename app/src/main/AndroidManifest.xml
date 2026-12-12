@@ -66,17 +66,6 @@
                 android:resource="@xml/widget_single_info" />
         </receiver>
 
-        <receiver
-            android:name=".BarWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_bar_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_bar_info" />
-        </receiver>
 
         <receiver
             android:name=".InstallResultReceiver"

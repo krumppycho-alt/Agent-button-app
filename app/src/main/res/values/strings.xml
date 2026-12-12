@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">에이전트 버튼</string>
-    <string name="widget_single_name">에이전트 버튼 (1개)</string>
-    <string name="widget_bar_name">에이전트 버튼 줄 (최대 4개)</string>
+    <string name="widget_single_name">에이전트 버튼 (1~4개, 가로·세로)</string>
     <string name="a11y_label">에이전트 버튼 자동 입력</string>
     <string name="a11y_description">위젯 버튼을 누른 직후 몇 초 동안만, 고른 앱(예: ChatGPT, Claude)의 입력창에 정해 둔 프롬프트를 넣고 보내기 버튼을 누릅니다. 버튼을 누르지 않았을 때는 아무것도 읽거나 입력하지 않으며, 화면 내용을 저장하거나 밖으로 보내지 않습니다.</string>
 </resources>

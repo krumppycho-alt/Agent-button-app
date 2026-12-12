@@ -9,17 +9,37 @@ import android.content.Intent
 import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** 위젯 하나의 설정: 가로/세로와 넣을 버튼(최대 4개, 고른 순서대로) */
+data class WidgetConfig(val vertical: Boolean, val buttonIds: List<String>)
 
 object Widgets {
     private const val PREFS = "widgets"
+    const val MAX_BUTTONS = 4
 
-    fun setButtonFor(ctx: Context, widgetId: Int, buttonId: String) {
+    fun save(ctx: Context, widgetId: Int, cfg: WidgetConfig) {
+        val o = JSONObject().apply {
+            put("vertical", cfg.vertical)
+            put("ids", JSONArray(cfg.buttonIds.take(MAX_BUTTONS)))
+        }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("w$widgetId", buttonId).apply()
+            .putString("w$widgetId", o.toString()).apply()
     }
 
-    fun buttonFor(ctx: Context, widgetId: Int): String? =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("w$widgetId", null)
+    fun load(ctx: Context, widgetId: Int): WidgetConfig? {
+        val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("w$widgetId", null)
+            ?: return null
+        return runCatching {
+            val o = JSONObject(raw)
+            val arr = o.getJSONArray("ids")
+            WidgetConfig(o.optBoolean("vertical", false), (0 until arr.length()).map { arr.getString(it) })
+        }.getOrElse {
+            // 예전 버전(버튼 1개 위젯)은 버튼 id만 저장했다
+            WidgetConfig(false, listOf(raw))
+        }
+    }
 
     fun forget(ctx: Context, widgetId: Int) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("w$widgetId").apply()
@@ -39,40 +59,34 @@ object Widgets {
         )
     }
 
-    private fun openAppIntent(ctx: Context): PendingIntent =
-        PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-    fun updateSingle(ctx: Context, mgr: AppWidgetManager, widgetId: Int) {
-        val views = RemoteViews(ctx.packageName, R.layout.widget_single)
-        val b = ButtonStore.get(ctx, buttonFor(ctx, widgetId))
-        if (b == null) {
-            views.setTextViewText(R.id.label, "설정")
-            views.setOnClickPendingIntent(R.id.root, openAppIntent(ctx))
-        } else {
-            views.setTextViewText(R.id.label, b.label)
-            views.setOnClickPendingIntent(R.id.root, fireIntent(ctx, b.id, widgetId))
+    private fun configIntent(ctx: Context, widgetId: Int): PendingIntent {
+        val i = Intent(ctx, WidgetConfigActivity::class.java).apply {
+            data = Uri.parse("agentbutton://config/$widgetId")
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        mgr.updateAppWidget(widgetId, views)
+        return PendingIntent.getActivity(
+            ctx, 50_000 + widgetId, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
     }
 
     private val SLOTS = intArrayOf(R.id.slot0, R.id.slot1, R.id.slot2, R.id.slot3)
 
-    fun updateBar(ctx: Context, mgr: AppWidgetManager, widgetId: Int) {
-        val views = RemoteViews(ctx.packageName, R.layout.widget_bar)
-        val list = ButtonStore.all(ctx).take(SLOTS.size)
-        views.setViewVisibility(R.id.empty, if (list.isEmpty()) View.VISIBLE else View.GONE)
-        if (list.isEmpty()) views.setOnClickPendingIntent(R.id.root, openAppIntent(ctx))
+    fun update(ctx: Context, mgr: AppWidgetManager, widgetId: Int) {
+        val cfg = load(ctx, widgetId)
+        val views = RemoteViews(ctx.packageName, if (cfg?.vertical == true) R.layout.widget_v else R.layout.widget_h)
+        val buttons = cfg?.buttonIds.orEmpty().mapNotNull { ButtonStore.get(ctx, it) }.take(MAX_BUTTONS)
+
+        views.setViewVisibility(R.id.empty, if (buttons.isEmpty()) View.VISIBLE else View.GONE)
+        if (buttons.isEmpty()) views.setOnClickPendingIntent(R.id.empty, configIntent(ctx, widgetId))
         SLOTS.forEachIndexed { i, slot ->
-            val b = list.getOrNull(i)
+            val b = buttons.getOrNull(i)
             if (b == null) {
                 views.setViewVisibility(slot, View.GONE)
             } else {
                 views.setViewVisibility(slot, View.VISIBLE)
                 views.setTextViewText(slot, b.label)
-                views.setOnClickPendingIntent(slot, fireIntent(ctx, b.id, 10_000 + widgetId * 10 + i))
+                views.setOnClickPendingIntent(slot, fireIntent(ctx, b.id, widgetId * 10 + i))
             }
         }
         mgr.updateAppWidget(widgetId, views)
@@ -82,24 +96,16 @@ object Widgets {
     fun refreshAll(ctx: Context) {
         val mgr = AppWidgetManager.getInstance(ctx)
         mgr.getAppWidgetIds(ComponentName(ctx, SingleWidgetProvider::class.java))
-            .forEach { updateSingle(ctx, mgr, it) }
-        mgr.getAppWidgetIds(ComponentName(ctx, BarWidgetProvider::class.java))
-            .forEach { updateBar(ctx, mgr, it) }
+            .forEach { update(ctx, mgr, it) }
     }
 }
 
 class SingleWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        ids.forEach { Widgets.updateSingle(ctx, mgr, it) }
+        ids.forEach { Widgets.update(ctx, mgr, it) }
     }
 
     override fun onDeleted(ctx: Context, ids: IntArray) {
         ids.forEach { Widgets.forget(ctx, it) }
-    }
-}
-
-class BarWidgetProvider : AppWidgetProvider() {
-    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        ids.forEach { Widgets.updateBar(ctx, mgr, it) }
     }
 }
