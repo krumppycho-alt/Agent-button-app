@@ -3,6 +3,9 @@
     <color name="widget_bg">#E6141414</color>
     <color name="widget_btn">#FF2B2B2B</color>
     <color name="widget_text">#FFFFFFFF</color>
-    <color name="icon_bg">#FF111111</color>
-    <color name="icon_fg">#FFF5C542</color>
+    <color name="icon_bg">#FFFFE3F1</color>
+    <color name="icon_fg">#FFFF4F9A</color>
+    <color name="app_bg">#FFFFF4FA</color>
+    <color name="ink">#FF2B2140</color>
+    <color name="accent">#FFFF4F9A</color>
 </resources>

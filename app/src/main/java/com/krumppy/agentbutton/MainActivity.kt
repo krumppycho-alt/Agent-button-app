@@ -14,23 +14,27 @@ class MainActivity : Activity() {
     private lateinit var list: LinearLayout
     private lateinit var status: android.widget.TextView
     private lateinit var a11yButton: android.widget.Button
+    private lateinit var statusCard: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title = getString(R.string.app_name)
 
         val col = Ui.column(this)
+        col.addView(Ui.header(this, getString(R.string.app_name)))
+        statusCard = Ui.card(this, Ui.LIME)
         status = Ui.text(this, "", 15f, bold = true)
-        col.addView(status)
-        a11yButton = Ui.button(this, "접근성 설정 열기 (자동 입력 켜기)") {
+        statusCard.addView(status)
+        a11yButton = Ui.button(this, "접근성 설정 열기 (자동 입력 켜기)", Ui.PURPLE) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
-        col.addView(a11yButton)
+        statusCard.addView(a11yButton)
+        col.addView(statusCard)
 
-        col.addView(Ui.text(this, "버튼", 18f, bold = true).apply { setPadding(0, Ui.dp(context, 16), 0, 0) })
+        col.addView(Ui.text(this, "내 버튼", 20f, bold = true).apply { setPadding(Ui.dp(context, 4), Ui.dp(context, 14), 0, 0) })
         list = Ui.column(this, 0)
         col.addView(list)
-        col.addView(Ui.button(this, "+ 버튼 추가") {
+        col.addView(Ui.button(this, "+ 버튼 추가", Ui.PINK) {
             startActivity(Intent(this, EditButtonActivity::class.java))
         })
 
@@ -42,8 +46,8 @@ class MainActivity : Activity() {
                 13f
             ).apply { setPadding(0, Ui.dp(context, 16), 0, 0) }
         )
-        col.addView(Ui.button(this, "진단 기록 보기") { showDiagnostics() })
-        col.addView(Ui.button(this, "업데이트 확인") { Updater.check(this) })
+        col.addView(Ui.button(this, "진단 기록 보기", Ui.BLUE) { showDiagnostics() })
+        col.addView(Ui.button(this, "업데이트 확인", Ui.LIME) { Updater.check(this) })
         col.addView(Ui.text(this, "버전 " + Updater.currentVersion(this).second, 12f))
 
         setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })
@@ -62,22 +66,23 @@ class MainActivity : Activity() {
                 "회색으로 막혀 있으면: 설정 > 애플리케이션 > 에이전트 버튼 > 오른쪽 위 ⋮ > 제한된 설정 허용 후 다시 켜기.\n" +
                 "앱을 새로 설치(업데이트)하면 꺼질 수 있으니 다시 확인해 주세요."
         a11yButton.visibility = if (on) View.GONE else View.VISIBLE
+        statusCard.background = Ui.card(this, if (on) Ui.LIME else Ui.ORANGE).background
 
         list.removeAllViews()
         val buttons = ButtonStore.all(this)
         if (buttons.isEmpty()) list.addView(Ui.text(this, "버튼이 없어요."))
-        buttons.forEach { b ->
-            val card = Ui.column(this, 8)
+        buttons.forEachIndexed { i, b ->
+            val card = Ui.card(this, i)
             card.addView(Ui.text(this, "${b.label}  →  ${Ui.appLabel(this, b.packageName)}", 16f, bold = true))
             val sendText = if (b.autoSend) "자동 보내기" else "입력만"
             card.addView(Ui.text(this, "\"${b.prompt}\"  ·  ${b.mode.title}  ·  $sendText", 13f))
             val row = Ui.row(this)
-            row.addView(Ui.button(this, "실행") { Trigger.fire(this, b) }, Ui.weight1())
-            row.addView(Ui.button(this, "수정") {
+            row.addView(Ui.button(this, "실행", i) { Trigger.fire(this, b) }, Ui.weight1())
+            row.addView(Ui.button(this, "수정", Ui.PURPLE) {
                 startActivity(Intent(this, EditButtonActivity::class.java).putExtra(EditButtonActivity.EXTRA_ID, b.id))
             }, Ui.weight1())
-            row.addView(Ui.button(this, "▲") { ButtonStore.move(this, b.id, -1); changed() }, Ui.wrap())
-            row.addView(Ui.button(this, "▼") { ButtonStore.move(this, b.id, 1); changed() }, Ui.wrap())
+            row.addView(Ui.button(this, "▲", Ui.BLUE) { ButtonStore.move(this, b.id, -1); changed() }, Ui.wrap())
+            row.addView(Ui.button(this, "▼", Ui.BLUE) { ButtonStore.move(this, b.id, 1); changed() }, Ui.wrap())
             card.addView(row)
             list.addView(card)
         }

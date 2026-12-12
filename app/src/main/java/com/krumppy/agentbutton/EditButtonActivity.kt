@@ -35,17 +35,18 @@ class EditButtonActivity : Activity() {
         original?.let { pkg = it.packageName }
 
         val col = Ui.column(this)
+        col.addView(Ui.header(this, title.toString()))
 
         col.addView(Ui.text(this, "위젯에 보일 이름", bold = true))
-        labelField = EditText(this).apply { setSingleLine(); hint = "예: 지" }
+        labelField = Ui.field(EditText(this)).apply { setSingleLine(); hint = "예: 지" }
         col.addView(labelField)
 
         col.addView(Ui.text(this, "보낼 앱", bold = true))
-        appButton = Ui.button(this, "") { pickApp() }
+        appButton = Ui.button(this, "", Ui.PURPLE) { pickApp() }
         col.addView(appButton)
 
         col.addView(Ui.text(this, "열 링크 (선택)", bold = true))
-        linkField = EditText(this).apply {
+        linkField = Ui.field(EditText(this)).apply {
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             hint = "예: https://chatgpt.com/g/g-... (GPT 링크)"
@@ -60,7 +61,7 @@ class EditButtonActivity : Activity() {
         )
 
         col.addView(Ui.text(this, "프롬프트", bold = true))
-        promptField = EditText(this).apply {
+        promptField = Ui.field(EditText(this)).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 2
             hint = "예: 허브 확인해"
@@ -87,20 +88,20 @@ class EditButtonActivity : Activity() {
         )
 
         col.addView(Ui.text(this, "고급: 보내기 버튼 단서 (쉼표로 구분)", bold = true))
-        sendHints = EditText(this).apply { setSingleLine() }
+        sendHints = Ui.field(EditText(this)).apply { setSingleLine() }
         col.addView(sendHints)
         col.addView(Ui.text(this, "고급: 입력창 단서 (비우면 화면 맨 아래 입력창)", bold = true))
-        inputHint = EditText(this).apply { setSingleLine(); hint = "예: composer, 메시지" }
+        inputHint = Ui.field(EditText(this)).apply { setSingleLine(); hint = "예: composer, 메시지" }
         col.addView(inputHint)
 
         val row = Ui.row(this)
-        row.addView(Ui.button(this, "저장") { save() }, Ui.weight1())
+        row.addView(Ui.button(this, "저장", Ui.PINK) { save() }, Ui.weight1())
         if (original != null) {
-            row.addView(Ui.button(this, "삭제") { confirmDelete() }, Ui.weight1())
+            row.addView(Ui.button(this, "삭제", Ui.ORANGE) { confirmDelete() }, Ui.weight1())
         }
         col.addView(row)
         if (original != null) {
-            col.addView(Ui.button(this, "홈 화면에 아이콘 바로가기 추가") { pinShortcut() })
+            col.addView(Ui.button(this, "홈 화면에 아이콘 바로가기 추가", Ui.BLUE) { pinShortcut() })
         }
 
         val b = original ?: PromptButton(label = "", packageName = pkg, prompt = "")

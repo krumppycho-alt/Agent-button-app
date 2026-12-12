@@ -29,6 +29,7 @@ class WidgetConfigActivity : Activity() {
         val old = Widgets.load(this, widgetId)
 
         val col = Ui.column(this)
+        col.addView(Ui.header(this, title.toString()))
         col.addView(Ui.text(this, "방향", bold = true))
         val orient = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
         val h = RadioButton(this).apply { id = 2001; text = "가로" }

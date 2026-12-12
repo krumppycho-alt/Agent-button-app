@@ -2,7 +2,20 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- 둥근 버튼 + 번개 모양 -->
-    <path android:fillColor="@color/icon_fg"
-        android:pathData="M59,30 L40,58 L52,58 L47,78 L68,48 L56,48 Z" />
+    <!-- 풍선 줄 -->
+    <path android:strokeColor="#FF8B5CFF" android:strokeWidth="2.5" android:strokeLineCap="round"
+        android:pathData="M54,77 C49,83 59,87 54,93" />
+    <!-- 매듭 -->
+    <path android:fillColor="#FFE62E7D" android:pathData="M50,76 L58,76 L54,71 Z" />
+    <!-- 몸통 -->
+    <path android:fillColor="#FFFF4F9A"
+        android:pathData="M54,22 C69,22 78,34 78,47 C78,61 66,72 54,72 C42,72 30,61 30,47 C30,34 39,22 54,22 Z" />
+    <!-- 아래쪽 그늘 -->
+    <path android:fillColor="#33000000"
+        android:pathData="M76,52 C73,64 64,72 54,72 C46,72 38,67 34,60 C42,66 62,67 76,52 Z" />
+    <!-- 반짝이 -->
+    <path android:fillColor="#CCFFFFFF"
+        android:pathData="M40,44 C39,36 45,30 51,29 C46,33 43,38 43,45 Z" />
+    <path android:fillColor="#B3FFFFFF"
+        android:pathData="M43,50 C43,48.6 44.2,47.5 45.5,47.5 C46.8,47.5 48,48.6 48,50 C48,51.4 46.8,52.5 45.5,52.5 C44.2,52.5 43,51.4 43,50 Z" />
 </vector>
